@@ -1,0 +1,21 @@
+meta {
+  name: Friend Recommendations
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/friends/recommendations
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+docs {
+  Get friend recommendations based on the invite graph.
+  Suggests friends-of-friends who aren't already your friends.
+}
+

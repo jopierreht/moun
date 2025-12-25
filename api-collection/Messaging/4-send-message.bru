@@ -1,0 +1,60 @@
+meta {
+  name: Send Encrypted Message
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v1/messages
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "recipient_id": 2,
+    "encrypted_payload": "ZW5jcnlwdGVkLW1lc3NhZ2UtY29udGVudC1oZXJl",
+    "nonce": "dW5pcXVlLW5vbmNlLXZhbHVl",
+    "ephemeral_key": "ZXBoZW1lcmFsLXB1YmxpYy1rZXk="
+  }
+}
+
+docs {
+  # Signal Protocol - Send Encrypted Message
+  
+  Sends an encrypted message that only the recipient can decrypt.
+  **Server cannot read message content!**
+  
+  ## Request Fields (all base64 encoded)
+  
+  | Field | Description |
+  |-------|-------------|
+  | `recipient_id` | User ID of recipient |
+  | `encrypted_payload` | AES-256-GCM ciphertext |
+  | `nonce` | 12-byte GCM nonce |
+  | `ephemeral_key` | Sender's DH ratchet key (for first message or ratchet step) |
+  
+  ## Requirements
+  - Must be friends with recipient
+  - Must perform X3DH first to establish session
+  - All encryption happens CLIENT-SIDE
+  
+  ## Client Flow
+  1. Fetch recipient's pre-key bundle (if new session)
+  2. Perform X3DH to derive shared secret
+  3. Encrypt message with Double Ratchet
+  4. POST encrypted payload to this endpoint
+  
+  ## Example Payload Structure (before encryption)
+  ```json
+  {
+    "type": "text",
+    "content": "Hello, this is secret!"
+  }
+  ```
+}
+

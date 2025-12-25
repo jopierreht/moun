@@ -1,0 +1,20 @@
+meta {
+  name: Validate Invite Code
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/invite/validate?code=JRSLTS8W
+  body: none
+  auth: none
+}
+
+params:query {
+  code: JRSLTS8W
+}
+
+docs {
+  Check if an invite code is valid (public endpoint).
+  Used during registration flow to validate before proceeding.
+}

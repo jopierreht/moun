@@ -1,0 +1,24 @@
+meta {
+  name: Get Messages
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/v1/messages
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+docs {
+  Retrieve undelivered messages for the current user.
+  Messages are returned in chronological order.
+  
+  After fetching, mark messages as delivered using the 
+  "Mark Delivered" endpoint.
+}
+

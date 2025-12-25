@@ -1,0 +1,15 @@
+{
+  "version": "1",
+  "name": "Moun API",
+  "type": "collection",
+  "ignore": [
+    "node_modules",
+    ".git"
+  ],
+  "size": 0.00760650634765625,
+  "filesCount": 22,
+  "presets": {
+    "requestType": "http",
+    "requestUrl": "http://localhost:8081"
+  }
+}

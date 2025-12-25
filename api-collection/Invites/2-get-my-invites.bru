@@ -1,0 +1,20 @@
+meta {
+  name: Get My Invites
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v1/invites
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+docs {
+  Get all invite codes created by the current user.
+  Shows which codes have been used and when.
+}

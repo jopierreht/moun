@@ -1,0 +1,21 @@
+meta {
+  name: Get Post Quota
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/quota
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+docs {
+  Check how many posts you can create today.
+  Free users are limited to 2 posts per day.
+}
+

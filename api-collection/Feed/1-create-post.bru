@@ -1,0 +1,32 @@
+meta {
+  name: Create Post
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v1/posts
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "content": "This is my first post on Moun! 🎉"
+  }
+}
+
+docs {
+  Create a new post (text-based, friends-only visibility).
+  
+  Limits:
+  - Content: 1-5000 characters
+  - Quota: 2 posts per day for free users
+  
+  Check /api/v1/quota to see remaining posts for today.
+}
+

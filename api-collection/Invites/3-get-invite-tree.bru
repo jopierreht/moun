@@ -1,0 +1,24 @@
+meta {
+  name: Get Invite Tree
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/invites/tree?depth=3
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+docs {
+  Get the invitation tree showing who you've invited
+  and who they've invited (up to specified depth).
+  
+  Query params:
+  - depth: How deep to traverse (1-5, default 3)
+}
+

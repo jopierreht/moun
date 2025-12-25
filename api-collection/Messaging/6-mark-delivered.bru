@@ -1,0 +1,27 @@
+meta {
+  name: Mark Messages Delivered
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/v1/messages/delivered
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "message_ids": [1, 2, 3]
+  }
+}
+
+docs {
+  Mark messages as delivered after successfully receiving them.
+  This prevents them from being returned in subsequent GET requests.
+}
+

@@ -1,0 +1,44 @@
+meta {
+  name: Get Pre-Key Bundle (Signal)
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/keys?user_id=2
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+docs {
+  # Signal Protocol - Fetch Pre-Key Bundle
+  
+  Fetches a user's public key bundle for X3DH key exchange.
+  
+  ## Response Format
+  ```json
+  {
+    "user_id": 2,
+    "identity_key": "base64...",      // Ed25519 public key
+    "signed_pre_key": "base64...",    // X25519 public key
+    "signed_pre_key_id": 1,
+    "signature": "base64...",         // Signature over signed_pre_key
+    "one_time_pre_key": "base64...",  // X25519 (consumed after fetch)
+    "one_time_pre_key_id": 42
+  }
+  ```
+  
+  ## Client Flow
+  1. Alice wants to message Bob
+  2. Alice fetches Bob's pre-key bundle
+  3. Alice performs X3DH locally to derive shared secret
+  4. Alice uses Double Ratchet to encrypt first message
+  5. Alice sends encrypted payload + her ephemeral key
+  
+  ⚠️ One-time pre-key is consumed and won't be returned again!
+}
+

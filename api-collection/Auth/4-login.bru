@@ -1,0 +1,29 @@
+meta {
+  name: Login
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v1/auth/login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "phone": "{{alicePhone}}"
+  }
+}
+
+docs {
+  Login with phone number (after OTP verification).
+  Returns a JWT token for authenticated requests.
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setEnvVar("token", res.body.token);
+  }
+}
+

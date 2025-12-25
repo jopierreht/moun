@@ -1,0 +1,38 @@
+meta {
+  name: Upload Pre-Keys
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/keys/prekeys
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "pre_keys": [
+      {
+        "key_id": 100,
+        "public_key": "cHJla2V5LTEwMC1wdWJsaWMta2V5LWRhdGE="
+      },
+      {
+        "key_id": 101,
+        "public_key": "cHJla2V5LTEwMS1wdWJsaWMta2V5LWRhdGE="
+      }
+    ]
+  }
+}
+
+docs {
+  Upload one-time pre-keys for key exchange.
+  These are consumed when other users initiate conversations.
+  
+  Clients should periodically upload new pre-keys to ensure availability.
+}
+

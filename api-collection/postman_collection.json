@@ -1,0 +1,367 @@
+{
+  "info": {
+    "name": "Moun API",
+    "description": "API collection for Moun - Privacy-first invite-only messaging platform",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health",
+            "description": "Check if the API and database are healthy"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Request OTP",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/auth/otp/request",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"+1234567890\"\n}"
+            },
+            "description": "Request an OTP code for phone verification"
+          }
+        },
+        {
+          "name": "Verify OTP",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/auth/otp/verify",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"+1234567890\",\n  \"code\": \"123456\"\n}"
+            },
+            "description": "Verify OTP code (get code from server logs in dev)"
+          }
+        },
+        {
+          "name": "Register",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.collectionVariables.set('token', jsonData.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/auth/register",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"invite_code\": \"REPLACE_WITH_INVITE_CODE\",\n  \"phone\": \"+1999888777\",\n  \"username\": \"newuser\",\n  \"identity_public_key\": \"bmV3dXNlci1wdWJsaWMta2V5LTMyLWJ5dGVzISE=\"\n}"
+            },
+            "description": "Register a new user with an invite code"
+          }
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.collectionVariables.set('token', jsonData.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"+1234567890\"\n}"
+            },
+            "description": "Login with phone number"
+          }
+        },
+        {
+          "name": "Get Current User",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/me",
+            "header": [
+              {"key": "Authorization", "value": "Bearer {{token}}"}
+            ],
+            "description": "Get the current authenticated user"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invites",
+      "item": [
+        {
+          "name": "Validate Invite Code",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/invite/validate?code=INVITE_CODE",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "invite", "validate"],
+              "query": [{"key": "code", "value": "INVITE_CODE"}]
+            },
+            "description": "Check if an invite code is valid"
+          }
+        },
+        {
+          "name": "Get My Invites",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/invites",
+            "header": [
+              {"key": "Authorization", "value": "Bearer {{token}}"}
+            ],
+            "description": "Get all invite codes created by current user"
+          }
+        },
+        {
+          "name": "Get Invite Tree",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/invites/tree?depth=3",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "invites", "tree"],
+              "query": [{"key": "depth", "value": "3"}]
+            },
+            "header": [
+              {"key": "Authorization", "value": "Bearer {{token}}"}
+            ],
+            "description": "Get the invitation tree"
+          }
+        },
+        {
+          "name": "Friend Recommendations",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/friends/recommendations",
+            "header": [
+              {"key": "Authorization", "value": "Bearer {{token}}"}
+            ],
+            "description": "Get friend suggestions based on invite graph"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Messaging",
+      "item": [
+        {
+          "name": "Get User Public Keys",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/keys?user_id=2",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "keys"],
+              "query": [{"key": "user_id", "value": "2"}]
+            },
+            "header": [
+              {"key": "Authorization", "value": "Bearer {{token}}"}
+            ],
+            "description": "Fetch user's public keys for key exchange"
+          }
+        },
+        {
+          "name": "Upload Pre-Keys",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/keys/prekeys",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{token}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pre_keys\": [\n    {\"key_id\": 100, \"public_key\": \"cHJla2V5LTEwMC1wdWJsaWMta2V5LWRhdGE=\"},\n    {\"key_id\": 101, \"public_key\": \"cHJla2V5LTEwMS1wdWJsaWMta2V5LWRhdGE=\"}\n  ]\n}"
+            },
+            "description": "Upload one-time pre-keys"
+          }
+        },
+        {
+          "name": "Upload Signed Pre-Key",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/keys/signed",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{token}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"key_id\": 1,\n  \"public_key\": \"c2lnbmVkLXByZWtleS1wdWJsaWMta2V5LWRhdGE=\",\n  \"signature\": \"c2lnbmF0dXJlLW9mLXNpZ25lZC1wcmVrZXk=\"\n}"
+            },
+            "description": "Upload signed pre-key"
+          }
+        },
+        {
+          "name": "Send Message",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/messages",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{token}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"recipient_id\": 2,\n  \"encrypted_payload\": \"ZW5jcnlwdGVkLW1lc3NhZ2UtY29udGVudC1oZXJl\",\n  \"nonce\": \"dW5pcXVlLW5vbmNlLXZhbHVl\",\n  \"ephemeral_key\": \"ZXBoZW1lcmFsLXB1YmxpYy1rZXk=\"\n}"
+            },
+            "description": "Send an encrypted message"
+          }
+        },
+        {
+          "name": "Get Messages",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/messages",
+            "header": [
+              {"key": "Authorization", "value": "Bearer {{token}}"}
+            ],
+            "description": "Get undelivered messages"
+          }
+        },
+        {
+          "name": "Mark Delivered",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/messages/delivered",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{token}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message_ids\": [1, 2, 3]\n}"
+            },
+            "description": "Mark messages as delivered"
+          }
+        },
+        {
+          "name": "Get Conversations",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/conversations",
+            "header": [
+              {"key": "Authorization", "value": "Bearer {{token}}"}
+            ],
+            "description": "Get all conversations"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Feed",
+      "item": [
+        {
+          "name": "Create Post",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/posts",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{token}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"This is my first post on Moun! 🎉\"\n}"
+            },
+            "description": "Create a new post (2 per day limit)"
+          }
+        },
+        {
+          "name": "Get Feed",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/feed?limit=20&offset=0",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "feed"],
+              "query": [
+                {"key": "limit", "value": "20"},
+                {"key": "offset", "value": "0"}
+              ]
+            },
+            "header": [
+              {"key": "Authorization", "value": "Bearer {{token}}"}
+            ],
+            "description": "Get posts from friends"
+          }
+        },
+        {
+          "name": "Delete Post",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/posts?id=1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "posts"],
+              "query": [{"key": "id", "value": "1"}]
+            },
+            "header": [
+              {"key": "Authorization", "value": "Bearer {{token}}"}
+            ],
+            "description": "Delete a post (author only)"
+          }
+        },
+        {
+          "name": "Get Post Quota",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/quota",
+            "header": [
+              {"key": "Authorization", "value": "Bearer {{token}}"}
+            ],
+            "description": "Check remaining posts for today"
+          }
+        }
+      ]
+    }
+  ]
+}
+

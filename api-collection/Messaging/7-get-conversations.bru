@@ -1,0 +1,21 @@
+meta {
+  name: Get Conversations
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/v1/conversations
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+docs {
+  Get all conversations for the current user.
+  Returns conversation summaries with unread counts.
+}
+

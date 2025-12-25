@@ -1,0 +1,31 @@
+meta {
+  name: Upload Signed Pre-Key
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/keys/signed
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "key_id": 1,
+    "public_key": "c2lnbmVkLXByZWtleS1wdWJsaWMta2V5LWRhdGE=",
+    "signature": "c2lnbmF0dXJlLW9mLXNpZ25lZC1wcmVrZXk="
+  }
+}
+
+docs {
+  Upload or update the signed pre-key.
+  This is a semi-static key that should be rotated periodically.
+  
+  The signature proves the key belongs to the identity key owner.
+}
+

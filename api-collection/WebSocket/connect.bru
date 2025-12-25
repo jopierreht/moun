@@ -1,0 +1,88 @@
+meta {
+  name: WebSocket Connection
+  type: http
+  seq: 1
+}
+
+docs {
+  # WebSocket Real-Time Connection
+  
+  Connect to: `ws://localhost:8080/ws?token={{token}}`
+  
+  ## Authentication
+  Pass your JWT token as a query parameter or Authorization header.
+  
+  ## Events You Can Send
+  
+  ### Ping (keep-alive)
+  ```json
+  {"type": "ping"}
+  ```
+  
+  ### Typing Indicator Start
+  ```json
+  {
+    "type": "typing.start",
+    "payload": {"recipient_id": 2}
+  }
+  ```
+  
+  ### Typing Indicator Stop
+  ```json
+  {
+    "type": "typing.stop", 
+    "payload": {"recipient_id": 2}
+  }
+  ```
+  
+  ## Events You'll Receive
+  
+  ### New Message Notification
+  ```json
+  {
+    "type": "message.new",
+    "payload": {"sender_id": 1, "message_id": 123},
+    "timestamp": 1703456789000
+  }
+  ```
+  
+  ### Typing Indicator
+  ```json
+  {
+    "type": "typing.start",
+    "payload": {"user_id": 1, "username": "alice"},
+    "timestamp": 1703456789000
+  }
+  ```
+  
+  ### Online Status
+  ```json
+  {
+    "type": "status.online",
+    "payload": {"user_id": 1},
+    "timestamp": 1703456789000
+  }
+  ```
+  
+  ### Pong (response to ping)
+  ```json
+  {
+    "type": "pong",
+    "timestamp": 1703456789000
+  }
+  ```
+  
+  ## Testing with wscat
+  ```bash
+  # Install wscat
+  npm install -g wscat
+  
+  # Connect (replace TOKEN with actual JWT)
+  wscat -c "ws://localhost:8080/ws?token=YOUR_TOKEN_HERE"
+  
+  # Send typing indicator
+  > {"type":"typing.start","payload":{"recipient_id":2}}
+  ```
+}
+
+

@@ -1,0 +1,23 @@
+meta {
+  name: Delete Post
+  type: http
+  seq: 3
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/posts?id=1
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+docs {
+  Delete a post (author only).
+  
+  Query params:
+  - id: Post ID to delete
+}
+
