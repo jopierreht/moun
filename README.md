@@ -254,13 +254,6 @@ docker compose build --no-cache api
 docker compose up -d
 ```
 
-## Documentation
-
-- [Architecture Guide](docs/architecture.md) — Detailed package documentation
-- [Phase 1: MVP](docs/phases/phase_1_mvp.md) — Initial features
-- [Phase 2: Scaling](docs/phases/phase_2_scaling.md) — Redis & WebSocket
-- [Phase 3: Microservices](docs/phases/phase_3_microservices.md) — Future plans
-
 ## Roadmap
 
 - [x] **Phase 1**: MVP (Auth, Invites, Messaging, Feed)
