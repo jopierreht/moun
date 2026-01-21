@@ -8,6 +8,7 @@ import (
 
 	"moun/internal/auth"
 	"moun/internal/feed"
+	"moun/internal/i18n"
 	"moun/internal/messaging"
 )
 
@@ -22,24 +23,43 @@ func respondError(w http.ResponseWriter, status int, message string) {
 	respondJSON(w, status, map[string]string{"error": message})
 }
 
+// respondErrorT responds with a translated error message
+func respondErrorT(w http.ResponseWriter, r *http.Request, status int, key string) {
+	msg := i18n.T(r.Context(), key)
+	respondJSON(w, status, map[string]string{"error": msg})
+}
+
+// respondSuccessT responds with a translated success message
+func respondSuccessT(w http.ResponseWriter, r *http.Request, status int, key string, data map[string]interface{}) {
+	if data == nil {
+		data = make(map[string]interface{})
+	}
+	data["message"] = i18n.T(r.Context(), key)
+	respondJSON(w, status, data)
+}
+
 // Auth middleware
 func (s *Server) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		authHeader := r.Header.Get("Authorization")
 		if authHeader == "" {
-			respondError(w, http.StatusUnauthorized, "missing authorization header")
+			respondErrorT(w, r, http.StatusUnauthorized, "error.unauthorized")
 			return
 		}
 
 		parts := strings.SplitN(authHeader, " ", 2)
 		if len(parts) != 2 || parts[0] != "Bearer" {
-			respondError(w, http.StatusUnauthorized, "invalid authorization header")
+			respondErrorT(w, r, http.StatusUnauthorized, "auth.token_invalid")
 			return
 		}
 
 		claims, err := s.authService.ValidateToken(parts[1])
 		if err != nil {
-			respondError(w, http.StatusUnauthorized, "invalid token")
+			if err == auth.ErrExpiredToken {
+				respondErrorT(w, r, http.StatusUnauthorized, "auth.token_expired")
+			} else {
+				respondErrorT(w, r, http.StatusUnauthorized, "auth.token_invalid")
+			}
 			return
 		}
 
@@ -53,7 +73,7 @@ func (s *Server) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 
 func (s *Server) handleRequestOTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		respondError(w, http.StatusMethodNotAllowed, "method not allowed")
+		respondErrorT(w, r, http.StatusMethodNotAllowed, "error.method_not_allowed")
 		return
 	}
 
@@ -61,21 +81,26 @@ func (s *Server) handleRequestOTP(w http.ResponseWriter, r *http.Request) {
 		Phone string `json:"phone"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErrorT(w, r, http.StatusBadRequest, "error.invalid_request")
+		return
+	}
+
+	if req.Phone == "" {
+		respondErrorT(w, r, http.StatusBadRequest, "auth.phone_required")
 		return
 	}
 
 	if err := s.authService.RequestOTP(req.Phone); err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to send OTP")
+		respondErrorT(w, r, http.StatusInternalServerError, "error.internal")
 		return
 	}
 
-	respondJSON(w, http.StatusOK, map[string]string{"message": "OTP sent"})
+	respondSuccessT(w, r, http.StatusOK, "auth.otp_sent", nil)
 }
 
 func (s *Server) handleVerifyOTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		respondError(w, http.StatusMethodNotAllowed, "method not allowed")
+		respondErrorT(w, r, http.StatusMethodNotAllowed, "error.method_not_allowed")
 		return
 	}
 
@@ -84,41 +109,47 @@ func (s *Server) handleVerifyOTP(w http.ResponseWriter, r *http.Request) {
 		Code  string `json:"code"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErrorT(w, r, http.StatusBadRequest, "error.invalid_request")
 		return
 	}
 
 	if err := s.authService.VerifyOTP(req.Phone, req.Code); err != nil {
-		respondError(w, http.StatusUnauthorized, err.Error())
+		respondErrorT(w, r, http.StatusUnauthorized, "auth.otp_invalid")
 		return
 	}
 
-	respondJSON(w, http.StatusOK, map[string]string{"message": "OTP verified"})
+	respondSuccessT(w, r, http.StatusOK, "auth.otp_sent", nil)
 }
 
 func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		respondError(w, http.StatusMethodNotAllowed, "method not allowed")
+		respondErrorT(w, r, http.StatusMethodNotAllowed, "error.method_not_allowed")
 		return
 	}
 
 	var req auth.RegisterRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErrorT(w, r, http.StatusBadRequest, "error.invalid_request")
 		return
 	}
 
 	user, token, err := s.authService.Register(&req)
 	if err != nil {
-		status := http.StatusInternalServerError
-		if err == auth.ErrInvalidInviteCode || err == auth.ErrPhoneAlreadyUsed || err == auth.ErrUsernameTaken {
-			status = http.StatusBadRequest
+		switch err {
+		case auth.ErrInvalidInviteCode:
+			respondErrorT(w, r, http.StatusBadRequest, "auth.invite_invalid")
+		case auth.ErrPhoneAlreadyUsed:
+			respondErrorT(w, r, http.StatusBadRequest, "auth.already_registered")
+		case auth.ErrUsernameTaken:
+			respondErrorT(w, r, http.StatusBadRequest, "auth.username_taken")
+		default:
+			respondErrorT(w, r, http.StatusInternalServerError, "error.internal")
 		}
-		respondError(w, status, err.Error())
 		return
 	}
 
 	respondJSON(w, http.StatusCreated, map[string]interface{}{
+		"message": i18n.T(r.Context(), "auth.register_success"),
 		"user": map[string]interface{}{
 			"id":       user.ID,
 			"username": user.Username,
@@ -129,7 +160,7 @@ func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		respondError(w, http.StatusMethodNotAllowed, "method not allowed")
+		respondErrorT(w, r, http.StatusMethodNotAllowed, "error.method_not_allowed")
 		return
 	}
 
@@ -137,17 +168,18 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		Phone string `json:"phone"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErrorT(w, r, http.StatusBadRequest, "error.invalid_request")
 		return
 	}
 
 	user, token, err := s.authService.Login(req.Phone)
 	if err != nil {
-		respondError(w, http.StatusUnauthorized, "invalid credentials")
+		respondErrorT(w, r, http.StatusUnauthorized, "auth.login_failed")
 		return
 	}
 
 	respondJSON(w, http.StatusOK, map[string]interface{}{
+		"message": i18n.T(r.Context(), "auth.login_success"),
 		"user": map[string]interface{}{
 			"id":       user.ID,
 			"username": user.Username,
@@ -158,14 +190,14 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleGetMe(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		respondError(w, http.StatusMethodNotAllowed, "method not allowed")
+		respondErrorT(w, r, http.StatusMethodNotAllowed, "error.method_not_allowed")
 		return
 	}
 
 	userID := getUserIDFromContext(r)
 	user, err := s.authService.GetUserByID(userID)
 	if err != nil {
-		respondError(w, http.StatusNotFound, "user not found")
+		respondErrorT(w, r, http.StatusNotFound, "error.not_found")
 		return
 	}
 
@@ -179,23 +211,24 @@ func (s *Server) handleGetMe(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleValidateInvite(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		respondError(w, http.StatusMethodNotAllowed, "method not allowed")
+		respondErrorT(w, r, http.StatusMethodNotAllowed, "error.method_not_allowed")
 		return
 	}
 
 	code := r.URL.Query().Get("code")
 	if code == "" {
-		respondError(w, http.StatusBadRequest, "missing invite code")
+		respondErrorT(w, r, http.StatusBadRequest, "auth.invite_required")
 		return
 	}
 
 	inv, err := s.inviteService.ValidateInviteCode(code)
 	if err != nil {
-		respondError(w, http.StatusNotFound, err.Error())
+		respondErrorT(w, r, http.StatusNotFound, "invite.not_found")
 		return
 	}
 
 	respondJSON(w, http.StatusOK, map[string]interface{}{
+		"message":    i18n.T(r.Context(), "invite.valid"),
 		"valid":      true,
 		"creator_id": inv.CreatorID,
 	})
@@ -203,14 +236,14 @@ func (s *Server) handleValidateInvite(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleGetMyInvites(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		respondError(w, http.StatusMethodNotAllowed, "method not allowed")
+		respondErrorT(w, r, http.StatusMethodNotAllowed, "error.method_not_allowed")
 		return
 	}
 
 	userID := getUserIDFromContext(r)
 	invites, err := s.inviteService.GetUserInvites(userID)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to get invites")
+		respondErrorT(w, r, http.StatusInternalServerError, "error.internal")
 		return
 	}
 
@@ -224,12 +257,15 @@ func (s *Server) handleGetMyInvites(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	respondJSON(w, http.StatusOK, result)
+	respondJSON(w, http.StatusOK, map[string]interface{}{
+		"message": i18n.T(r.Context(), "invite.fetched"),
+		"invites": result,
+	})
 }
 
 func (s *Server) handleGetInviteTree(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		respondError(w, http.StatusMethodNotAllowed, "method not allowed")
+		respondErrorT(w, r, http.StatusMethodNotAllowed, "error.method_not_allowed")
 		return
 	}
 
@@ -243,7 +279,7 @@ func (s *Server) handleGetInviteTree(w http.ResponseWriter, r *http.Request) {
 
 	tree, err := s.inviteService.GetInviteTree(userID, depth)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to get invite tree")
+		respondErrorT(w, r, http.StatusInternalServerError, "error.internal")
 		return
 	}
 
@@ -252,14 +288,14 @@ func (s *Server) handleGetInviteTree(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleGetFriendRecommendations(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		respondError(w, http.StatusMethodNotAllowed, "method not allowed")
+		respondErrorT(w, r, http.StatusMethodNotAllowed, "error.method_not_allowed")
 		return
 	}
 
 	userID := getUserIDFromContext(r)
 	recommendations, err := s.inviteService.GetFriendRecommendations(userID, 10)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to get recommendations")
+		respondErrorT(w, r, http.StatusInternalServerError, "error.internal")
 		return
 	}
 
@@ -271,33 +307,36 @@ func (s *Server) handleGetFriendRecommendations(w http.ResponseWriter, r *http.R
 		})
 	}
 
-	respondJSON(w, http.StatusOK, result)
+	respondJSON(w, http.StatusOK, map[string]interface{}{
+		"message":         i18n.T(r.Context(), "friends.recommendations"),
+		"recommendations": result,
+	})
 }
 
 // ============ MESSAGING HANDLERS ============
 
 func (s *Server) handleGetPublicKeys(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		respondError(w, http.StatusMethodNotAllowed, "method not allowed")
+		respondErrorT(w, r, http.StatusMethodNotAllowed, "error.method_not_allowed")
 		return
 	}
 
 	userIDStr := r.URL.Query().Get("user_id")
 	if userIDStr == "" {
-		respondError(w, http.StatusBadRequest, "missing user_id")
+		respondErrorT(w, r, http.StatusBadRequest, "error.invalid_request")
 		return
 	}
 
 	userID, err := strconv.ParseUint(userIDStr, 10, 32)
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid user_id")
+		respondErrorT(w, r, http.StatusBadRequest, "error.invalid_request")
 		return
 	}
 
 	// Returns Signal Protocol pre-key bundle (public keys only)
 	bundle, err := s.messagingService.GetKeyBundle(uint(userID))
 	if err != nil {
-		respondError(w, http.StatusNotFound, err.Error())
+		respondErrorT(w, r, http.StatusNotFound, "message.keys_not_found")
 		return
 	}
 
@@ -306,7 +345,7 @@ func (s *Server) handleGetPublicKeys(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleUploadPreKeys(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		respondError(w, http.StatusMethodNotAllowed, "method not allowed")
+		respondErrorT(w, r, http.StatusMethodNotAllowed, "error.method_not_allowed")
 		return
 	}
 
@@ -316,21 +355,21 @@ func (s *Server) handleUploadPreKeys(w http.ResponseWriter, r *http.Request) {
 		PreKeys []messaging.PreKeyUpload `json:"pre_keys"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErrorT(w, r, http.StatusBadRequest, "error.invalid_request")
 		return
 	}
 
 	if err := s.messagingService.UploadPreKeys(userID, req.PreKeys); err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to upload pre-keys")
+		respondErrorT(w, r, http.StatusInternalServerError, "error.internal")
 		return
 	}
 
-	respondJSON(w, http.StatusOK, map[string]string{"message": "pre-keys uploaded"})
+	respondSuccessT(w, r, http.StatusOK, "message.prekeys_uploaded", nil)
 }
 
 func (s *Server) handleUploadSignedPreKey(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		respondError(w, http.StatusMethodNotAllowed, "method not allowed")
+		respondErrorT(w, r, http.StatusMethodNotAllowed, "error.method_not_allowed")
 		return
 	}
 
@@ -342,21 +381,21 @@ func (s *Server) handleUploadSignedPreKey(w http.ResponseWriter, r *http.Request
 		Signature []byte `json:"signature"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErrorT(w, r, http.StatusBadRequest, "error.invalid_request")
 		return
 	}
 
 	if err := s.messagingService.UploadSignedPreKey(userID, req.KeyID, req.PublicKey, req.Signature); err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to upload signed pre-key")
+		respondErrorT(w, r, http.StatusInternalServerError, "error.internal")
 		return
 	}
 
-	respondJSON(w, http.StatusOK, map[string]string{"message": "signed pre-key uploaded"})
+	respondSuccessT(w, r, http.StatusOK, "message.signed_key_uploaded", nil)
 }
 
 func (s *Server) handleSendMessage(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		respondError(w, http.StatusMethodNotAllowed, "method not allowed")
+		respondErrorT(w, r, http.StatusMethodNotAllowed, "error.method_not_allowed")
 		return
 	}
 
@@ -369,7 +408,7 @@ func (s *Server) handleSendMessage(w http.ResponseWriter, r *http.Request) {
 		EphemeralKey     []byte `json:"ephemeral_key,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErrorT(w, r, http.StatusBadRequest, "error.invalid_request")
 		return
 	}
 
@@ -379,15 +418,16 @@ func (s *Server) handleSendMessage(w http.ResponseWriter, r *http.Request) {
 		EphemeralKey:     req.EphemeralKey,
 	})
 	if err != nil {
-		status := http.StatusInternalServerError
 		if err == messaging.ErrNotFriends {
-			status = http.StatusForbidden
+			respondErrorT(w, r, http.StatusForbidden, "message.not_friends")
+		} else {
+			respondErrorT(w, r, http.StatusInternalServerError, "error.internal")
 		}
-		respondError(w, status, err.Error())
 		return
 	}
 
 	respondJSON(w, http.StatusCreated, map[string]interface{}{
+		"message":    i18n.T(r.Context(), "message.sent"),
 		"message_id": msg.ID,
 		"created_at": msg.CreatedAt,
 	})
@@ -395,14 +435,14 @@ func (s *Server) handleSendMessage(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleGetMessages(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		respondError(w, http.StatusMethodNotAllowed, "method not allowed")
+		respondErrorT(w, r, http.StatusMethodNotAllowed, "error.method_not_allowed")
 		return
 	}
 
 	userID := getUserIDFromContext(r)
 	messages, err := s.messagingService.GetMessages(userID, nil)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to get messages")
+		respondErrorT(w, r, http.StatusInternalServerError, "error.internal")
 		return
 	}
 
@@ -411,7 +451,7 @@ func (s *Server) handleGetMessages(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleMarkDelivered(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		respondError(w, http.StatusMethodNotAllowed, "method not allowed")
+		respondErrorT(w, r, http.StatusMethodNotAllowed, "error.method_not_allowed")
 		return
 	}
 
@@ -419,28 +459,28 @@ func (s *Server) handleMarkDelivered(w http.ResponseWriter, r *http.Request) {
 		MessageIDs []uint `json:"message_ids"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErrorT(w, r, http.StatusBadRequest, "error.invalid_request")
 		return
 	}
 
 	if err := s.messagingService.MarkDelivered(req.MessageIDs); err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to mark messages")
+		respondErrorT(w, r, http.StatusInternalServerError, "error.internal")
 		return
 	}
 
-	respondJSON(w, http.StatusOK, map[string]string{"message": "messages marked as delivered"})
+	respondSuccessT(w, r, http.StatusOK, "message.delivered", nil)
 }
 
 func (s *Server) handleGetConversations(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		respondError(w, http.StatusMethodNotAllowed, "method not allowed")
+		respondErrorT(w, r, http.StatusMethodNotAllowed, "error.method_not_allowed")
 		return
 	}
 
 	userID := getUserIDFromContext(r)
 	conversations, err := s.messagingService.GetConversations(userID)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to get conversations")
+		respondErrorT(w, r, http.StatusInternalServerError, "error.internal")
 		return
 	}
 
@@ -451,7 +491,7 @@ func (s *Server) handleGetConversations(w http.ResponseWriter, r *http.Request) 
 
 func (s *Server) handleCreatePost(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		respondError(w, http.StatusMethodNotAllowed, "method not allowed")
+		respondErrorT(w, r, http.StatusMethodNotAllowed, "error.method_not_allowed")
 		return
 	}
 
@@ -461,31 +501,39 @@ func (s *Server) handleCreatePost(w http.ResponseWriter, r *http.Request) {
 		Content string `json:"content"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErrorT(w, r, http.StatusBadRequest, "error.invalid_request")
 		return
 	}
 
-	if req.Content == "" || len(req.Content) > 5000 {
-		respondError(w, http.StatusBadRequest, "content must be 1-5000 characters")
+	if req.Content == "" {
+		respondErrorT(w, r, http.StatusBadRequest, "feed.content_required")
+		return
+	}
+
+	if len(req.Content) > 500 {
+		respondErrorT(w, r, http.StatusBadRequest, "feed.content_too_long")
 		return
 	}
 
 	post, err := s.feedService.CreatePost(userID, req.Content)
 	if err != nil {
-		status := http.StatusInternalServerError
 		if err == feed.ErrPostQuotaExceeded {
-			status = http.StatusTooManyRequests
+			respondErrorT(w, r, http.StatusTooManyRequests, "feed.quota_exceeded")
+		} else {
+			respondErrorT(w, r, http.StatusInternalServerError, "error.internal")
 		}
-		respondError(w, status, err.Error())
 		return
 	}
 
-	respondJSON(w, http.StatusCreated, post)
+	respondJSON(w, http.StatusCreated, map[string]interface{}{
+		"message": i18n.T(r.Context(), "feed.post_created"),
+		"post":    post,
+	})
 }
 
 func (s *Server) handleGetFeed(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		respondError(w, http.StatusMethodNotAllowed, "method not allowed")
+		respondErrorT(w, r, http.StatusMethodNotAllowed, "error.method_not_allowed")
 		return
 	}
 
@@ -506,7 +554,7 @@ func (s *Server) handleGetFeed(w http.ResponseWriter, r *http.Request) {
 
 	posts, err := s.feedService.GetFeed(userID, limit, offset)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to get feed")
+		respondErrorT(w, r, http.StatusInternalServerError, "error.internal")
 		return
 	}
 
@@ -515,47 +563,48 @@ func (s *Server) handleGetFeed(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleDeletePost(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodDelete {
-		respondError(w, http.StatusMethodNotAllowed, "method not allowed")
+		respondErrorT(w, r, http.StatusMethodNotAllowed, "error.method_not_allowed")
 		return
 	}
 
 	userID := getUserIDFromContext(r)
 	postIDStr := r.URL.Query().Get("id")
 	if postIDStr == "" {
-		respondError(w, http.StatusBadRequest, "missing post id")
+		respondErrorT(w, r, http.StatusBadRequest, "error.invalid_request")
 		return
 	}
 
 	postID, err := strconv.ParseUint(postIDStr, 10, 32)
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid post id")
+		respondErrorT(w, r, http.StatusBadRequest, "error.invalid_request")
 		return
 	}
 
 	if err := s.feedService.DeletePost(uint(postID), userID); err != nil {
-		status := http.StatusInternalServerError
-		if err == feed.ErrPostNotFound {
-			status = http.StatusNotFound
-		} else if err == feed.ErrNotAuthorized {
-			status = http.StatusForbidden
+		switch err {
+		case feed.ErrPostNotFound:
+			respondErrorT(w, r, http.StatusNotFound, "feed.post_not_found")
+		case feed.ErrNotAuthorized:
+			respondErrorT(w, r, http.StatusForbidden, "feed.post_not_yours")
+		default:
+			respondErrorT(w, r, http.StatusInternalServerError, "error.internal")
 		}
-		respondError(w, status, err.Error())
 		return
 	}
 
-	respondJSON(w, http.StatusOK, map[string]string{"message": "post deleted"})
+	respondSuccessT(w, r, http.StatusOK, "feed.post_deleted", nil)
 }
 
 func (s *Server) handleGetQuota(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		respondError(w, http.StatusMethodNotAllowed, "method not allowed")
+		respondErrorT(w, r, http.StatusMethodNotAllowed, "error.method_not_allowed")
 		return
 	}
 
 	userID := getUserIDFromContext(r)
 	remaining, err := s.feedService.GetRemainingQuota(userID)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to get quota")
+		respondErrorT(w, r, http.StatusInternalServerError, "error.internal")
 		return
 	}
 

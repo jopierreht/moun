@@ -6,6 +6,7 @@ import (
 
 	"moun/internal/cache"
 	"moun/internal/database"
+	"moun/internal/i18n"
 )
 
 func (s *Server) RegisterRoutes() http.Handler {
@@ -47,8 +48,8 @@ func (s *Server) RegisterRoutes() http.Handler {
 	mux.HandleFunc("/api/v1/feed", s.authMiddleware(s.handleGetFeed))
 	mux.HandleFunc("/api/v1/quota", s.authMiddleware(s.handleGetQuota))
 
-	// CORS middleware
-	return corsMiddleware(mux)
+	// Middleware chain: CORS -> i18n -> Handler
+	return corsMiddleware(i18n.Middleware(mux))
 }
 
 // Router for /api/v1/messages to handle GET and POST
@@ -59,7 +60,7 @@ func (s *Server) handleMessagesRouter(w http.ResponseWriter, r *http.Request) {
 	case http.MethodPost:
 		s.handleSendMessage(w, r)
 	default:
-		respondError(w, http.StatusMethodNotAllowed, "method not allowed")
+		respondErrorT(w, r, http.StatusMethodNotAllowed, "error.method_not_allowed")
 	}
 }
 
@@ -71,7 +72,7 @@ func (s *Server) handlePostsRouter(w http.ResponseWriter, r *http.Request) {
 	case http.MethodDelete:
 		s.handleDeletePost(w, r)
 	default:
-		respondError(w, http.StatusMethodNotAllowed, "method not allowed")
+		respondErrorT(w, r, http.StatusMethodNotAllowed, "error.method_not_allowed")
 	}
 }
 
@@ -101,7 +102,7 @@ func corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Lang, Accept-Language")
 
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusOK)

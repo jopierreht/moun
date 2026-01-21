@@ -12,6 +12,11 @@ import (
 	"moun/internal/config"
 	"moun/internal/database"
 	"moun/internal/server"
+
+	// Import i18n language packages to register translations
+	_ "moun/internal/i18n/en"
+	_ "moun/internal/i18n/es"
+	_ "moun/internal/i18n/ht"
 )
 
 func main() {
